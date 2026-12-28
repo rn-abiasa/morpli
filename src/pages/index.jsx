@@ -59,6 +59,7 @@ export default function Index() {
   const [saved, setSaved] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [paywallOpen, setPaywallOpen] = useState(false); // JOKE-PAYWALL
+  const [manualUrl, setManualUrl] = useState(null); // long-press fallback image
   const inputRef = useRef(null);
 
   const patchAvatar = (patch) => setAvatar((prev) => ({ ...prev, ...patch }));
@@ -107,13 +108,18 @@ export default function Index() {
       device: getDeviceName(),
     };
 
-    await saveCanvas(canvas, name);
+    const result = await saveCanvas(canvas, name);
+    if (result.status === "cancelled") return;
 
     fetch("https://morpliauthor.vercel.app/api/download", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(info),
     }).catch(() => {});
+    if (result.status === "manual") {
+      setManualUrl(result.url);
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 1600);
     // delay so the "Saved" state is visible before the dialog opens
@@ -164,6 +170,31 @@ export default function Index() {
       </main>
       <Footer />
       <SupportDialog open={supportOpen} onClose={() => setSupportOpen(false)} />
+      {manualUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Save image"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-black/80 p-6 text-center text-white"
+        >
+          <img
+            src={manualUrl}
+            alt="Your profile picture"
+            className="w-full max-w-xs rounded-2xl"
+          />
+          <p className="text-sm">
+            Press and hold the image, then choose Save. If that does not work,
+            open this page in Safari or Chrome.
+          </p>
+          <button
+            type="button"
+            onClick={() => setManualUrl(null)}
+            className="rounded-full bg-white px-5 py-2 text-sm font-semibold text-black"
+          >
+            Close
+          </button>
+        </div>
+      )}
     </div>
   );
 }
